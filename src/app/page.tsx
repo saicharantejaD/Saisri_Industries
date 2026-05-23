@@ -246,7 +246,7 @@ function InquiryModal({ product, onClose }: { product: Product; onClose: () => v
     e.preventDefault()
     const subject = encodeURIComponent(`Inquiry: ${product.name}`)
     const body = encodeURIComponent(`Hi SaiSri,\n\nI am interested in: ${product.name}\nPrice: ${product.price}${product.unit}\nQuantity Needed: ${form.qty}\n\nName: ${form.name}\nPhone: ${form.phone}\nEmail: ${form.email}\n\nMessage: ${form.msg || 'Please share pricing and availability details.'}\n\nThank you.`)
-    window.open(`mailto:${CONTACT.email}?subject=${subject}&body=${body}`, '_self')
+    window.location.href = `mailto:${CONTACT.email}?subject=${subject}&body=${body}`
     setSent(true)
     setTimeout(onClose, 2500)
   }
@@ -292,7 +292,7 @@ function ProductDetailModal({ product, onClose }: { product: Product; onClose: (
   const [wishlist, setWishlist] = useState(false)
   const [qty, setQty] = useState(1)
 
-  const handleCall = () => window.open(`tel:${CONTACT.phoneClean}`, '_self')
+  const handleCall = () => { window.location.href = `tel:${CONTACT.phoneClean}` }
   const handleWhatsApp = () => {
     const msg = encodeURIComponent(`Hi, I'm interested in "${product.name}" (${product.price}${product.unit}). Qty: ${qty} ${product.stockUnit}. Please share details.`)
     window.open(`https://wa.me/${CONTACT.phoneClean}?text=${msg}`, '_blank')
@@ -300,7 +300,7 @@ function ProductDetailModal({ product, onClose }: { product: Product; onClose: (
   const handleEmail = () => {
     const subject = encodeURIComponent(`Inquiry for ${product.name}`)
     const body = encodeURIComponent(`Hi SaiSri,\n\nProduct: ${product.name}\nPrice: ${product.price}${product.unit}\nQuantity: ${qty} ${product.stockUnit}\n\nPlease provide availability and bulk pricing.\n\nThank you.`)
-    window.open(`mailto:${CONTACT.email}?subject=${subject}&body=${body}`, '_self')
+    window.location.href = `mailto:${CONTACT.email}?subject=${subject}&body=${body}`
   }
 
   return (
@@ -378,6 +378,10 @@ function ProductCard3D({ product, index, onOpen, wishlist, onToggleWishlist }: {
   const [rot, setRot] = useState({ x: 0, y: 0 })
   const [hover, setHover] = useState(false)
   const [inquiryModal, setInquiryModal] = useState(false)
+  const [messageModal, setMessageModal] = useState(false)
+  const [messageText, setMessageText] = useState('')
+  const [messageSent, setMessageSent] = useState(false)
+  const [shareToast, setShareToast] = useState(false)
 
   const onMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return
@@ -385,10 +389,14 @@ function ProductCard3D({ product, index, onOpen, wishlist, onToggleWishlist }: {
     setRot({ x: ((e.clientY - r.top - r.height / 2) / (r.height / 2)) * -6, y: ((e.clientX - r.left - r.width / 2) / (r.width / 2)) * 6 })
   }, [])
 
-  const stop = (e: React.MouseEvent) => { e.stopPropagation() }
+  const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault() }
 
-  const handleCall = (e: React.MouseEvent) => { stop(e); window.open(`tel:${CONTACT.phoneClean}`, '_self') }
+  const handleCall = (e: React.MouseEvent) => {
+    stop(e)
+    window.location.href = `tel:${CONTACT.phoneClean}`
+  }
   const handleInquiry = (e: React.MouseEvent) => { stop(e); setInquiryModal(true) }
+  const handleMessage = (e: React.MouseEvent) => { stop(e); setMessageModal(true); setMessageSent(false); setMessageText('') }
   const handleWhatsApp = (e: React.MouseEvent) => {
     stop(e)
     const msg = encodeURIComponent(`Hi, I'm interested in "${product.name}" (${product.price}${product.unit}) on SaiSri.`)
@@ -396,8 +404,21 @@ function ProductCard3D({ product, index, onOpen, wishlist, onToggleWishlist }: {
   }
   const handleShare = async (e: React.MouseEvent) => {
     stop(e)
-    if (navigator.share) { try { await navigator.share({ title: product.name, text: `${product.name} - ${product.price}${product.unit} | SaiSri`, url: window.location.href }) } catch { /* user cancelled */ } }
-    else await navigator.clipboard.writeText(`${product.name} - ${product.price}${product.unit} | SaiSri | ${CONTACT.phone}`)
+    if (navigator.share) {
+      try { await navigator.share({ title: product.name, text: `${product.name} - ${product.price}${product.unit} | SaiSri`, url: window.location.href }) } catch { /* user cancelled */ }
+    } else {
+      await navigator.clipboard.writeText(`${product.name} - ${product.price}${product.unit} | SaiSri | ${CONTACT.phone}`)
+      setShareToast(true)
+      setTimeout(() => setShareToast(false), 2000)
+    }
+  }
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault()
+    const subject = encodeURIComponent(`Message: ${product.name}`)
+    const body = encodeURIComponent(`Hi SaiSri,\n\nProduct: ${product.name}\nPrice: ${product.price}${product.unit}\n\nMessage: ${messageText || 'I would like to know more about this product.'}\n\nPlease contact me at your earliest convenience.\n\nThank you.`)
+    window.location.href = `mailto:${CONTACT.email}?subject=${subject}&body=${body}`
+    setMessageSent(true)
+    setTimeout(() => setMessageModal(false), 2000)
   }
 
   const stockColor = getStockColor(product.stockQty)
@@ -422,7 +443,7 @@ function ProductCard3D({ product, index, onOpen, wishlist, onToggleWishlist }: {
             <div className="absolute bottom-2.5 right-2.5 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
               <button onClick={(e) => { stop(e); onToggleWishlist() }} className={`w-7 h-7 rounded-full flex items-center justify-center shadow transition-colors ${wishlist ? 'bg-red-500 text-white' : 'bg-white/90 hover:bg-red-500 hover:text-white'}`}><Heart className={`w-3.5 h-3.5 ${wishlist ? 'fill-white' : ''}`} /></button>
               <button onClick={handleShare} className="w-7 h-7 rounded-full bg-white/90 flex items-center justify-center shadow hover:bg-orange-500 hover:text-white transition-colors"><Share2 className="w-3.5 h-3.5" /></button>
-              <button onClick={onOpen} className="w-7 h-7 rounded-full bg-white/90 flex items-center justify-center shadow hover:bg-orange-500 hover:text-white transition-colors"><Eye className="w-3.5 h-3.5" /></button>
+              <button onClick={(e) => { stop(e); onOpen() }} className="w-7 h-7 rounded-full bg-white/90 flex items-center justify-center shadow hover:bg-orange-500 hover:text-white transition-colors"><Eye className="w-3.5 h-3.5" /></button>
             </div>
             <Badge variant="secondary" className="absolute bottom-2.5 left-2.5 text-[9px] bg-white/90 backdrop-blur-sm shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">{product.category}</Badge>
           </div>
@@ -451,14 +472,60 @@ function ProductCard3D({ product, index, onOpen, wishlist, onToggleWishlist }: {
             <div className="flex items-center gap-1 text-gray-400"><MapPin className="w-3 h-3 text-orange-400" /><span className="text-[10px]">{product.area}, {product.location}</span></div>
             {/* Working Buttons */}
             <div className="flex gap-1.5 pt-1">
-              <Button onClick={handleCall} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white text-[10px] h-8 px-2"><Phone className="w-3 h-3 mr-1" /> Call</Button>
-              <Button onClick={handleInquiry} variant="outline" className="flex-1 border-orange-200 text-orange-600 hover:bg-orange-50 text-[10px] h-8 px-2"><Mail className="w-3 h-3 mr-1" /> Inquiry</Button>
-              <Button onClick={handleWhatsApp} className="bg-green-600 hover:bg-green-700 text-white text-[10px] h-8 px-2.5"><MessageSquare className="w-3 h-3" /></Button>
+              <Button onClick={handleCall} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white text-[10px] h-8 px-2 rounded-lg shadow-sm hover:shadow-md transition-all"><Phone className="w-3 h-3 mr-1" /> Call Now</Button>
+              <Button onClick={handleInquiry} variant="outline" className="flex-1 border-orange-200 text-orange-600 hover:bg-orange-50 text-[10px] h-8 px-2 rounded-lg shadow-sm hover:shadow-md transition-all"><Mail className="w-3 h-3 mr-1" /> Inquiry</Button>
+            </div>
+            <div className="flex gap-1.5">
+              <Button onClick={handleMessage} variant="outline" className="flex-1 border-blue-200 text-blue-600 hover:bg-blue-50 text-[10px] h-8 px-2 rounded-lg shadow-sm hover:shadow-md transition-all"><MessageCircle className="w-3 h-3 mr-1" /> Message</Button>
+              <Button onClick={handleWhatsApp} className="flex-1 bg-green-600 hover:bg-green-700 text-white text-[10px] h-8 px-2 rounded-lg shadow-sm hover:shadow-md transition-all"><MessageSquare className="w-3 h-3 mr-1" /> WhatsApp</Button>
             </div>
           </div>
         </div>
       </motion.div>
+
+      {/* Share Toast */}
+      <AnimatePresence>{shareToast && (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-green-400" /> Link copied to clipboard!
+        </motion.div>
+      )}</AnimatePresence>
+
+      {/* Inquiry Modal */}
       <AnimatePresence>{inquiryModal && <InquiryModal product={product} onClose={() => setInquiryModal(false)} />}</AnimatePresence>
+
+      {/* Message Modal */}
+      <AnimatePresence>{messageModal && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setMessageModal(false)}>
+          <motion.div initial={{ scale: 0.9, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 30 }} className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden" onClick={e => e.stopPropagation()}>
+            {messageSent ? (
+              <div className="p-8 text-center space-y-4">
+                <div className="w-16 h-16 mx-auto rounded-full bg-green-100 flex items-center justify-center"><CheckCircle2 className="w-8 h-8 text-green-600" /></div>
+                <h3 className="text-lg font-bold text-gray-900">Message Sent!</h3>
+                <p className="text-sm text-gray-500">Your message about <strong>{product.name}</strong> has been sent to SaiSri.</p>
+              </div>
+            ) : (
+              <>
+                <div className="bg-blue-600 p-4 text-white">
+                  <h3 className="font-bold text-lg flex items-center gap-2"><MessageCircle className="w-5 h-5" /> Send Message</h3>
+                  <p className="text-blue-100 text-xs mt-1">{product.name} — {product.price}{product.unit}</p>
+                </div>
+                <form onSubmit={handleSendMessage} className="p-5 space-y-3">
+                  <div className="bg-gray-50 rounded-lg p-3 space-y-1">
+                    <p className="text-xs text-gray-500">To: <strong className="text-gray-700">SaiSri Metal Industries</strong></p>
+                    <p className="text-xs text-gray-500">Phone: <strong className="text-gray-700">{CONTACT.phone}</strong></p>
+                  </div>
+                  <textarea placeholder={`Write your message about ${product.name}...`} value={messageText} onChange={e => setMessageText(e.target.value)} autoFocus
+                    className="w-full rounded-md border border-gray-200 p-3 text-sm resize-none h-28 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <div className="flex gap-2 pt-1">
+                    <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-10 rounded-lg"><Send className="w-4 h-4 mr-1.5" /> Send Message</Button>
+                    <Button type="button" variant="outline" onClick={() => setMessageModal(false)} className="h-10 px-4 rounded-lg">Cancel</Button>
+                  </div>
+                </form>
+              </>
+            )}
+          </motion.div>
+        </motion.div>
+      )}</AnimatePresence>
     </>
   )
 }
@@ -557,7 +624,7 @@ function HeroBanner({ selectedLocation }: { selectedLocation: string }) {
     <section className="relative overflow-hidden">
       {/* Hero Image */}
       <div className="absolute inset-0">
-        <img src="/hero-metal-scrap.png" alt="Metal Scrap" className="w-full h-full object-cover" />
+        <img src="/hero-iron-tools.png" alt="Iron Tools & Metal Scrap" className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-gray-900/90 via-gray-900/70 to-gray-900/40" />
       </div>
       {Array.from({ length: 10 }, (_, i) => <div key={i} className="particle absolute rounded-full bg-orange-500/10" style={{ left: `${Math.random() * 100}%`, width: Math.random() * 6 + 2, height: Math.random() * 6 + 2, animationDuration: `${Math.random() * 8 + 5}s`, animationDelay: `${Math.random() * 5}s` }} />)}
